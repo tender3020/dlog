@@ -28,14 +28,27 @@ func run(args []string) int {
 }
 
 func runFilter(args []string) int {
-	if len(args) == 0 || isHelp(args[0]) {
+	if len(args) > 0 && isHelp(args[0]) {
 		printFilterHelp()
 		return 0
 	}
 
-	kind := strings.ToLower(args[0])
+	kind := ""
 	path := ""
-	for _, a := range args[1:] {
+	if len(args) > 0 {
+		kind = strings.ToLower(args[0])
+	}
+	rest := args
+	if kind == "ba" || kind == "battery" || kind == "bat" || kind == "wf" || kind == "flow" {
+		rest = args[1:]
+	} else if kind != "" && looksLikePath(args[0]) {
+		kind = "wf"
+		rest = args
+	} else if kind == "" {
+		kind = "wf"
+	}
+
+	for _, a := range rest {
 		if isHelp(a) {
 			printFilterHelp()
 			return 0
@@ -46,6 +59,17 @@ func runFilter(args []string) int {
 	}
 
 	switch kind {
+	case "wf", "flow":
+		root, err := findLogRoot(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "找不到日志目录。请在日志目录运行，或执行: dlog f <路径>\n")
+			return 1
+		}
+		if err := printWorkflow(root); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			return 1
+		}
+		return 0
 	case "ba", "battery", "bat":
 		root, err := findLogRoot(path)
 		if err != nil {
@@ -62,6 +86,17 @@ func runFilter(args []string) int {
 		printFilterHelp()
 		return 2
 	}
+}
+
+func looksLikePath(s string) bool {
+	if s == "." || s == ".." {
+		return true
+	}
+	if strings.ContainsAny(s, `/\`) {
+		return true
+	}
+	_, err := os.Stat(s)
+	return err == nil
 }
 
 func isHelp(s string) bool {
