@@ -1,0 +1,5 @@
+dlog
+dlog.exe
+dlog-linux-amd64
+*.exe
+_test*
