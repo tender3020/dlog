@@ -39,7 +39,7 @@ func runFilter(args []string) int {
 		kind = strings.ToLower(args[0])
 	}
 	rest := args
-	if kind == "ba" || kind == "battery" || kind == "bat" || kind == "wf" || kind == "flow" {
+	if kind == "ba" || kind == "battery" || kind == "bat" || kind == "wf" || kind == "flow" || kind == "st" || kind == "sta" || kind == "station" || kind == "wlan" || kind == "wifi" {
 		rest = args[1:]
 	} else if kind != "" && looksLikePath(args[0]) {
 		kind = "wf"
@@ -66,6 +66,28 @@ func runFilter(args []string) int {
 			return 1
 		}
 		if err := printWorkflow(root); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			return 1
+		}
+		return 0
+	case "st", "sta", "station":
+		root, err := findLogRoot(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "找不到日志目录。请在日志目录运行，或执行: dlog f st <路径>\n")
+			return 1
+		}
+		if err := printStation(root); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			return 1
+		}
+		return 0
+	case "wlan", "wifi":
+		root, err := findLogRoot(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "找不到日志目录。请在日志目录运行，或执行: dlog f wlan <路径>\n")
+			return 1
+		}
+		if err := printWlan(root); err != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			return 1
 		}

@@ -207,3 +207,80 @@ func isWorkflowSource(base string) bool {
 		return false
 	}
 }
+
+func collectStationFiles(root string) []string {
+	searchRoot := root
+	if logs := filepath.Join(root, "logs"); dirExists(logs) {
+		searchRoot = logs
+	}
+
+	var files []string
+	_ = filepath.WalkDir(searchRoot, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if name == "_analysis" || name == "_packages" || name == "_merged" || name == "maps" || name == "binary" || name == "snapshots" || name == "dlog" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		base := strings.ToLower(d.Name())
+		if strings.HasSuffix(base, ".rrzipped") || strings.HasSuffix(base, ".nav") {
+			return nil
+		}
+		if strings.HasPrefix(base, "rrldr_server") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	sort.Strings(files)
+	return files
+}
+
+func collectWlanFiles(root string) []string {
+	searchRoot := root
+	if logs := filepath.Join(root, "logs"); dirExists(logs) {
+		searchRoot = logs
+	}
+
+	var files []string
+	_ = filepath.WalkDir(searchRoot, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if name == "_analysis" || name == "_packages" || name == "_merged" || name == "maps" || name == "binary" || name == "snapshots" || name == "dlog" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		base := strings.ToLower(d.Name())
+		if strings.HasSuffix(base, ".rrzipped") || strings.HasSuffix(base, ".nav") {
+			return nil
+		}
+		if isWlanSource(base) {
+			files = append(files, path)
+		}
+		return nil
+	})
+	sort.Strings(files)
+	return files
+}
+
+func isWlanSource(base string) bool {
+	switch {
+	case strings.HasPrefix(base, "wifi_manager"):
+		return true
+	case strings.HasPrefix(base, "rriot_normal"):
+		return true
+	case strings.HasPrefix(base, "app_proxy"):
+		return true
+	case base == "messages.log" || strings.HasPrefix(base, "messages."):
+		return true
+	default:
+		return false
+	}
+}
