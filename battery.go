@@ -24,6 +24,7 @@ var (
 )
 
 type batterySample struct {
+	When    time.Time
 	Time    string
 	Session string
 	SOC     int
@@ -60,6 +61,7 @@ func printBattery(root string) error {
 	}
 
 	samples = collapseSame(samples)
+	printTaskBatteryStats(root, samples)
 	printBatteryTable(root, samples)
 	return nil
 }
@@ -120,6 +122,7 @@ func parseBatteryFile(path string) []batterySample {
 		}
 		sample.Session = clk.session
 		sample.Source = filepath.Base(path)
+		sample.When = clk.when(bootMS, hasBoot)
 		if hasBoot {
 			sample.Time = clk.label(bootMS)
 		} else if clk.ready {
@@ -179,6 +182,16 @@ func parseBootMS(line string) (int64, bool) {
 	return v, err == nil
 }
 
+func (c clockState) when(bootMS int64, hasBoot bool) time.Time {
+	if !c.ready {
+		return time.Time{}
+	}
+	if !hasBoot {
+		return c.wall
+	}
+	return c.wall.Add(time.Duration(bootMS-c.bootMS) * time.Millisecond)
+}
+
 func (c clockState) label(bootMS int64) string {
 	if !c.ready {
 		return fmt.Sprintf("T+%dms", bootMS)
@@ -230,14 +243,26 @@ func sameSample(a, b batterySample) bool {
 }
 
 func printBatteryTable(root string, samples []batterySample) {
-	fmt.Printf("电池数据\n")
+	fmt.Printf("%s\n", paint(ansiBold, "电池数据"))
 	fmt.Printf("日志目录: %s\n", root)
-	fmt.Printf("采样条数: %d\n\n", len(samples))
-	fmt.Printf("%-19s  %-8s  %5s  %8s  %8s  %6s\n", "时间", "会话", "SOC", "电压", "电流", "充电")
-	fmt.Printf("%s\n", strings.Repeat("-", 68))
+	fmt.Printf("采样条数: %d\n", len(samples))
+	if legend := batteryColorLegend(); legend != "" && len(loadCleanTaskWindows(root)) == 0 {
+		fmt.Println(legend)
+	}
+	fmt.Println()
+	fmt.Printf("%s  %s  %s  %s  %s  %s\n",
+		paint(ansiBold, fmt.Sprintf("%-19s", "时间")),
+		paint(ansiBold, fmt.Sprintf("%-8s", "会话")),
+		paint(ansiBold, fmt.Sprintf("%5s", "SOC")),
+		paint(ansiBold, fmt.Sprintf("%8s", "电压")),
+		paint(ansiBold, fmt.Sprintf("%8s", "电流")),
+		paint(ansiBold, fmt.Sprintf("%6s", "充电")),
+	)
+	fmt.Printf("%s\n", paint(ansiDim, strings.Repeat("-", 68)))
 
 	minSOC, maxSOC := samples[0].SOC, samples[0].SOC
-	for _, s := range samples {
+	prevSOC := samples[0].SOC
+	for i, s := range samples {
 		if s.SOC < minSOC {
 			minSOC = s.SOC
 		}
@@ -251,14 +276,42 @@ func printBatteryTable(root string, samples []batterySample) {
 			volt = fmt.Sprintf("%.3fV", float64(s.VoltMV)/1000.0)
 			curr = fmt.Sprintf("%dmA", s.CurrMA)
 		}
+		charging := s.Charge > 0 || (i > 0 && s.SOC > prevSOC)
 		if s.Charge >= 0 {
 			chg = strconv.Itoa(s.Charge)
 		}
-		fmt.Printf("%-19s  %-8s  %4d%%  %8s  %8s  %6s\n", s.Time, s.Session, s.SOC, volt, curr, chg)
+		currColor := ansiWhite
+		if charging {
+			currColor = ansiBrightBlue
+		} else if s.HasVI && absInt(s.CurrMA) >= 800 {
+			currColor = ansiBrightYellow
+		} else if s.HasVI {
+			currColor = ansiDim
+		}
+		chgColor := ansiDim
+		if charging {
+			chgColor = ansiBrightBlue
+			chg = "充电"
+		}
+		fmt.Printf("%s  %s  %s  %s  %s  %s\n",
+			paint(ansiWhite, fmt.Sprintf("%-19s", s.Time)),
+			paint(ansiCyan, fmt.Sprintf("%-8s", s.Session)),
+			paint(colorForSOC(s.SOC), fmt.Sprintf("%4d%%", s.SOC)),
+			paint(ansiCyan, fmt.Sprintf("%8s", volt)),
+			paint(currColor, fmt.Sprintf("%8s", curr)),
+			paint(chgColor, fmt.Sprintf("%6s", chg)),
+		)
+		prevSOC = s.SOC
 	}
 
 	first, last := samples[0], samples[len(samples)-1]
-	fmt.Printf("\n摘要: 起始 %d%%  结束 %d%%  最低 %d%%  最高 %d%%\n", first.SOC, last.SOC, minSOC, maxSOC)
+	fmt.Printf("\n%s %s  %s  %s  %s\n",
+		paint(ansiBold, "摘要:"),
+		paint(colorForSOC(first.SOC), fmt.Sprintf("起始 %d%%", first.SOC)),
+		paint(colorForSOC(last.SOC), fmt.Sprintf("结束 %d%%", last.SOC)),
+		paint(colorForSOC(minSOC), fmt.Sprintf("最低 %d%%", minSOC)),
+		paint(colorForSOC(maxSOC), fmt.Sprintf("最高 %d%%", maxSOC)),
+	)
 }
 
 func atoi(s string) int {

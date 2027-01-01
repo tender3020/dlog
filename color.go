@@ -104,6 +104,37 @@ func colorForStateText(text string) string {
 	}
 }
 
+func colorForSOC(soc int) string {
+	switch {
+	case soc <= 20:
+		return ansiBrightRed
+	case soc <= 40:
+		return ansiBrightYellow
+	case soc <= 70:
+		return ansiYellow
+	default:
+		return ansiBrightGreen
+	}
+}
+
+func batteryColorLegend() string {
+	if !colorEnabled() {
+		return ""
+	}
+	parts := []string{
+		paint(ansiBrightCyan, "任务"),
+		paint(ansiCyan, "参数"),
+		paint(ansiGreen, "清洁时间"),
+		paint(ansiBrightYellow, "耗电"),
+		paint(ansiBrightGreen, "高电量"),
+		paint(ansiYellow, "中电量"),
+		paint(ansiBrightRed, "低电量"),
+		paint(ansiBrightBlue, "充电"),
+		paint(ansiMagenta, "满电续航"),
+	}
+	return "颜色: " + strings.Join(parts, "  ")
+}
+
 func colorLegend() string {
 	if !colorEnabled() {
 		return ""

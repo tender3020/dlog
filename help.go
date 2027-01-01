@@ -15,9 +15,10 @@ const helpText = `dlog - 扫地机日志查看工具
 
 过滤类型:
   (默认)         按时间戳打印工作流日志
-  ba, battery    打印电池数据到终端
+  ba, battery    打印电池数据，并统计每次任务耗电和满电续航
   st, sta, station  按时间戳打印基站洗布器件状态
   wlan, wifi     按时间戳打印网络连接状态
+  clean          按时间戳打印清洁任务方式和记录
 
 示例:
   dlog f
@@ -25,6 +26,7 @@ const helpText = `dlog - 扫地机日志查看工具
   dlog f ba
   dlog f st
   dlog f wlan
+  dlog f clean
   dlog f -h
 
 说明:
@@ -47,9 +49,10 @@ func printFilterHelp() {
 
 可用类型:
   默认           按时间戳顺序打印工作流
-  ba, battery    打印电池数据
+  ba, battery    打印电池数据，并统计每次任务耗电和满电续航
   st, sta, station  按时间戳打印基站洗布器件状态
   wlan, wifi     按时间戳打印网络连接状态
+  clean          按时间戳打印清洁任务方式和记录
 
 工作流会打印:
   空闲/充电/洗布/清扫/回洗/回基站/烘干/休眠 等状态变化
@@ -76,13 +79,27 @@ func printFilterHelp() {
   DNS 服务器和解析失败
   MQTT TCP 连接、CONNACK、心跳
 
+电池会打印:
+  时间、SOC、电压、电流、充电状态
+  每次任务的清洁时间、起止电量、耗电量
+  当时清洁参数下的满电续航估算
+  高电量绿色，中电量黄色，低电量红色，充电蓝色，耗电亮黄，满电续航紫色
+
+清洁会打印:
+  任务触发方式和来源
+  清洁方式、风力、出水量、拖布模式
+  清洁房间和各房间参数
+  风机实际运行和拖地出水量
+  清洁开始/结束记录
+
 示例:
   dlog f
   dlog f E:\文档\log
   dlog f ba
   dlog f st
   dlog f wlan
-  dlog f wlan E:\文档\log
+  dlog f clean
+  dlog f clean E:\文档\log
   dlog f battery .
 
 未指定路径时自动查找当前目录附近的日志文件。
